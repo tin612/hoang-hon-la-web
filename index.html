@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Sunset LA</title>
+<style>html,body{margin:0;height:100%;background:#2b0e17;overflow:hidden;font-family:system-ui,sans-serif;color:#ffeedd}canvas{display:block;width:100vw;height:100dvh;touch-action:none;outline:0}#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:#2b0e17;transition:opacity .5s}#load b{font-size:40px;font-style:italic}#bar{height:6px;width:min(320px,70vw);background:#ffffff24;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#ff5138}</style></head>
+<body><canvas id="c" tabindex="-1"></canvas><div id="load"><b>Sunset LA</b><div id="bar"><i></i></div><span id="msg">Loading</span></div>
+<script src="Build/Web.loader.js"></script><script>
+const l=document.getElementById('load'),bar=document.querySelector('#bar i'),msg=document.getElementById('msg');
+// Tối đa khoảng 2,2 triệu điểm ảnh, màn hình to hay retina cũng không nặng thêm
+const px=()=>Math.min(devicePixelRatio,1.5,Math.sqrt(2.2e6/(innerWidth*innerHeight)));addEventListener('resize',()=>{if(window.unity)unity.Module.devicePixelRatio=px()});
+// Tải .gz song song, giải nén bằng trình duyệt, cất vào Cache để lần sau mở ngay
+let ready=0;const log=console.log;console.log=(...a)=>{if(String(a[0]).includes('GAME READY'))ready=performance.now();log(...a)};const V='20261230082550',got={},all={};
+async function raw(p){const u=`${p}.gz?v=${V}`;let c=null,r;try{c=await caches.open('sunset-la');r=await c.match(u)}catch{}
+if(!r){r=await F(u);if(!r.ok)throw Error(r.status+' '+p);if(c)c.put(u,r.clone()).then(async()=>{for(const k of await c.keys())if(!k.url.endsWith(V))c.delete(k)}).catch(()=>{})}
+return r}
+// Gói tải ngầm của game (StreamingAssets) đi chung đường này: nhẹ hơn và có Cache
+const F=window.fetch.bind(window);window.fetch=(q,o)=>{const m=/StreamingAssets\/(\w+)$/.exec(q.url||q);return m?raw('StreamingAssets/'+m[1]).then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip')))):F(q,o)};
+async function get(name,type){const r=await raw('Build/'+name);
+all[name]=+r.headers.get('content-length')||0;got[name]=0;const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+const s=r.body.pipeThrough(new TransformStream({transform(b,t){got[name]+=b.length;t.enqueue(b);if(Object.keys(all).length==3)bar.style.width=Math.min(85,85*sum(got)/sum(all))+'%'}})).pipeThrough(new DecompressionStream('gzip'));
+return URL.createObjectURL(new Blob([await new Response(s).arrayBuffer()],{type}))}
+Promise.all([get("Web.data",'application/octet-stream'),get("Web.framework.js",'text/javascript'),get("Web.wasm",'application/wasm')]).then(([dataUrl,frameworkUrl,codeUrl])=>createUnityInstance(document.getElementById('c'),{dataUrl,frameworkUrl,codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"HoangHonLA",productName:"Hoang Hon LA",productVersion:"1.0",devicePixelRatio:px(),autoSyncPersistentDataPath:true},p=>bar.style.width=85+p*15+'%')).then(u=>{window.unity=u;msg.textContent='Preparing graphics, first run takes longer';
+// Lần đầu trình duyệt phải dịch shader: giữ màn hình chờ tới khi game báo sẵn sàng và 20 khung liền nhau chạy đều (máy yếu: 3 giây sau tín hiệu), tối đa 25 giây
+let n=0,p=performance.now(),s=p;requestAnimationFrame(function f(t){n=ready&&t-p<90?n+1:0;p=t;if(n<20&&t-s<25e3&&!(ready&&t-ready>3e3))return requestAnimationFrame(f);l.style.opacity=0;setTimeout(()=>l.remove(),500)})}).catch(e=>{msg.textContent='Failed to start: '+e});
+</script></body></html>
