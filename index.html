@@ -17,7 +17,24 @@ async function get(name,type){const r=await raw('Build/'+name);
 all[name]=+r.headers.get('content-length')||0;got[name]=0;const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 const s=r.body.pipeThrough(new TransformStream({transform(b,t){got[name]+=b.length;t.enqueue(b);if(Object.keys(all).length==3)bar.style.width=Math.min(85,85*sum(got)/sum(all))+'%'}})).pipeThrough(new DecompressionStream('gzip'));
 return URL.createObjectURL(new Blob([await new Response(s).arrayBuffer()],{type}))}
-Promise.all([get("Web.data",'application/octet-stream'),get("Web.framework.js",'text/javascript'),get("Web.wasm",'application/wasm')]).then(([dataUrl,frameworkUrl,codeUrl])=>createUnityInstance(document.getElementById('c'),{dataUrl,frameworkUrl,codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"HoangHonLA",productName:"Hoang Hon LA",productVersion:"1.0",devicePixelRatio:px(),autoSyncPersistentDataPath:true},p=>bar.style.width=85+p*15+'%')).then(u=>{window.unity=u;msg.textContent='Preparing graphics, first run takes longer';
+// Dịch sẵn mọi shader của game (shaders.gz do webperf.js gom) bằng nhiều luồng trong lúc tải, ngay trên canvas của game.
+// Khi game ghép một shader đã có sẵn thì đưa luôn chương trình làm xong, không đứng hình; shader lạ vẫn chạy đường cũ
+async function prep(){try{const g=document.getElementById('c').getContext('webgl2',{alpha:true,depth:true,stencil:true,antialias:false,premultipliedAlpha:false,powerPreference:'high-performance'}),K=g&&g.getExtension('KHR_parallel_shader_compile');if(!K)return;
+const r=await raw('shaders'),{s,p}=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();g.getSupportedExtensions().forEach(e=>g.getExtension(e));
+const o={};for(const n of ['shaderSource','compileShader','getShaderParameter','getShaderInfoLog','attachShader','bindAttribLocation','linkProgram','deleteProgram'])o[n]=g[n].bind(g);
+const sh=s.map(([t,x])=>{const q=g.createShader(t);o.shaderSource(q,x);o.compileShader(q);return q}),pool=new Map(),known=new Set(s.map(q=>q[1])),key=(a,b,n)=>a+b+n;
+const all=p.map(([a,b,...n])=>{const q=g.createProgram();o.attachShader(q,sh[a]);o.attachShader(q,sh[b]);for(let i=0;i<n.length;i+=2)o.bindAttribLocation(q,n[i],n[i+1]);o.linkProgram(q);const k=key(s[a][1],s[b][1],n.join());pool.set(k,[...(pool.get(k)||[]),q]);return q});
+const P=WebGL2RenderingContext.prototype; // gắn lên prototype: gắn thẳng lên g thì mọi lệnh vẽ chậm đi
+const now=q=>{if(q.lazy){q.lazy=0;o.compileShader(q)}};
+P.shaderSource=(q,x)=>{q.src=x;o.shaderSource(q,x)};P.compileShader=q=>{if(known.has(q.src))q.lazy=1;else o.compileShader(q)};
+P.getShaderParameter=(q,e)=>q.lazy&&e==g.COMPILE_STATUS?true:(now(q),o.getShaderParameter(q,e));P.getShaderInfoLog=q=>q.lazy?'':o.getShaderInfoLog(q);
+P.attachShader=(q,x)=>{(q.att=q.att||[]).push(x);o.attachShader(q,x)};P.bindAttribLocation=(q,i,n)=>{(q.bd=q.bd||[]).push(i,n);o.bindAttribLocation(q,i,n)};
+// mỗi chương trình làm sẵn chỉ đưa ra một lần, vì giá trị uniform nằm trong chương trình
+P.linkProgram=q=>{const a=q.att||[],k=a.length==2&&key(a[0].src,a[1].src,(q.bd||[]).join()),d=k&&pool.get(k)?.pop();if(d&&g.getProgramParameter(d,g.LINK_STATUS))q.real=d;else{a.forEach(now);o.linkProgram(q)}};
+for(const n of ['useProgram','getProgramParameter','getProgramInfoLog','getUniformLocation','getActiveUniform','getActiveUniforms','getUniformIndices','getUniformBlockIndex','uniformBlockBinding','getActiveUniformBlockParameter','getActiveUniformBlockName','getActiveAttrib','getAttribLocation','getFragDataLocation','getUniform','validateProgram']){const f=g[n].bind(g);P[n]=(q,...a)=>f(q&&q.real||q,...a)}
+P.deleteProgram=q=>{if(q&&q.real)o.deleteProgram(q.real);o.deleteProgram(q)};
+const t0=performance.now();while(performance.now()-t0<30e3&&all.some(q=>!g.getProgramParameter(q,K.COMPLETION_STATUS_KHR)))await new Promise(f=>setTimeout(f,50));console.log('shaders '+all.length+' in '+Math.round(performance.now()-t0)+' ms')}catch(e){console.warn('shaders',e)}}
+Promise.all([get("Web.data",'application/octet-stream'),get("Web.framework.js",'text/javascript'),get("Web.wasm",'application/wasm'),prep()]).then(([dataUrl,frameworkUrl,codeUrl])=>createUnityInstance(document.getElementById('c'),{dataUrl,frameworkUrl,codeUrl,streamingAssetsUrl:"StreamingAssets",companyName:"HoangHonLA",productName:"Hoang Hon LA",productVersion:"1.0",devicePixelRatio:px(),autoSyncPersistentDataPath:true},p=>bar.style.width=85+p*15+'%')).then(u=>{window.unity=u;msg.textContent='Preparing graphics, first run takes longer';
 // Lần đầu trình duyệt phải dịch shader: giữ màn hình chờ tới khi game báo sẵn sàng và 20 khung liền nhau chạy đều (máy yếu: 3 giây sau tín hiệu), tối đa 25 giây
 let n=0,p=performance.now(),s=p;requestAnimationFrame(function f(t){n=ready&&t-p<90?n+1:0;p=t;if(n<20&&t-s<25e3&&!(ready&&t-ready>3e3))return requestAnimationFrame(f);l.style.opacity=0;setTimeout(()=>l.remove(),500)})}).catch(e=>{msg.textContent='Failed to start: '+e});
 </script></body></html>
