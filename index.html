@@ -4,10 +4,10 @@
 <body><canvas id="c" tabindex="-1"></canvas><div id="load"><b>Sunset LA</b><div id="bar"><i></i></div><span id="msg">Loading</span></div>
 <script src="Build/Web.loader.js"></script><script>
 const l=document.getElementById('load'),bar=document.querySelector('#bar i'),msg=document.getElementById('msg');
-// Tối đa khoảng 2,2 triệu điểm ảnh, màn hình to hay retina cũng không nặng thêm
-const px=()=>Math.min(devicePixelRatio,1.5,Math.sqrt(2.2e6/(innerWidth*innerHeight)));addEventListener('resize',()=>{if(window.unity)unity.Module.devicePixelRatio=px()});
+// Tối đa 3,7 triệu điểm ảnh (điện thoại 2,2); máy yếu thì game tự hạ xuống trong Pace
+const px=()=>Math.min(devicePixelRatio,1.5,Math.sqrt((/Mobi|Android|iPad/.test(navigator.userAgent)?2.2e6:3.7e6)/(innerWidth*innerHeight)));addEventListener('resize',()=>{if(window.unity)unity.Module.devicePixelRatio=px()});
 // Tải .gz song song, giải nén bằng trình duyệt, cất vào Cache để lần sau mở ngay
-let ready=0;const log=console.log;console.log=(...a)=>{if(String(a[0]).includes('GAME READY'))ready=performance.now();log(...a)};const V='20261230082550',got={},all={};
+let ready=0;const log=console.log;console.log=(...a)=>{if(String(a[0]).includes('GAME READY'))ready=performance.now();log(...a)};const V='20261230174902',got={},all={};
 async function raw(p){const u=`${p}.gz?v=${V}`;let c=null,r;try{c=await caches.open('sunset-la');r=await c.match(u)}catch{}
 if(!r){r=await F(u);if(!r.ok)throw Error(r.status+' '+p);if(c)c.put(u,r.clone()).then(async()=>{for(const k of await c.keys())if(!k.url.endsWith(V))c.delete(k)}).catch(()=>{})}
 return r}
