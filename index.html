@@ -7,7 +7,7 @@ const l=document.getElementById('load'),bar=document.querySelector('#bar i'),msg
 // Tối đa 3,7 triệu điểm ảnh (điện thoại 2,2); máy yếu thì game tự hạ xuống trong Pace
 const px=()=>Math.min(devicePixelRatio,1.5,Math.sqrt((/Mobi|Android|iPad/.test(navigator.userAgent)?2.2e6:3.7e6)/(innerWidth*innerHeight)));addEventListener('resize',()=>{if(window.unity)unity.Module.devicePixelRatio=px()});
 // Tải .gz song song, giải nén bằng trình duyệt, cất vào Cache để lần sau mở ngay
-let ready=0;const log=console.log;console.log=(...a)=>{if(String(a[0]).includes('GAME READY'))ready=performance.now();log(...a)};const V={"Build/Web.data":"05a60e4249","Build/Web.framework.js":"3cea550c72","Build/Web.wasm":"af0e4040dd","StreamingAssets/late":"4dccdb6007","StreamingAssets/surf":"90be64a34c","shaders":"b02647f699"}/*dau file*/,got={},all={};
+let ready=0;const log=console.log;console.log=(...a)=>{if(String(a[0]).includes('GAME READY'))ready=performance.now();log(...a)};const V={"Build/Web.data":"bd37d8d82a","Build/Web.framework.js":"5ace7adf7f","Build/Web.wasm":"0d3774be0c","StreamingAssets/late":"cf21136285","StreamingAssets/surf":"46110db7c2","shaders":"8950f4a00a"}/*dau file*/,got={},all={};
 async function raw(p){const u=`${p}.gz?v=${V[p]||0}`;let c=null,r;try{c=await caches.open('sunset-la');r=await c.match(u)}catch{}
 if(!r){r=await F(u);if(!r.ok)throw Error(r.status+' '+p);if(c)c.put(u,r.clone()).then(async()=>{for(const k of await c.keys())if(!Object.keys(V).some(n=>k.url.endsWith(n+'.gz?v='+V[n])))c.delete(k)}).catch(()=>{})}
 return r}
